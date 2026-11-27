@@ -8,7 +8,14 @@
         <option value="$PROJECT_DIR$/backend/backend/microservices/canditature/pom.xml" />
         <option value="$PROJECT_DIR$/backend/backend/microservices/job/pom.xml" />
         <option value="$PROJECT_DIR$/backend/backend/Eureka/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/backend/gateway/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/backend/ApiGateway/pom.xml" />
       </list>
+    </option>
+    <option name="ignoredFiles">
+      <set>
+        <option value="$PROJECT_DIR$/backend/backend/gateway/pom.xml" />
+      </set>
     </option>
   </component>
   <component name="ProjectRootManager" version="2" languageLevel="JDK_21" default="true" project-jdk-name="21" project-jdk-type="JavaSDK">
