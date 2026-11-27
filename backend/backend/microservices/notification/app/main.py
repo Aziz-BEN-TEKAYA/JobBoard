@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 import py_eureka_client.eureka_client as eureka_client
 from fastapi import FastAPI
 
-from app.routers import notification
+from app.routers import monitoring, notification
 
 APP_NAME = "NOTIFICATION"
 # Port read from the environment so several instances can be started on different ports
@@ -29,8 +29,10 @@ async def lifespan(_: FastAPI):
         instance_host=HOST,
         instance_ip="127.0.0.1",
         instance_port=PORT,
-        status_page_url=f"http://{HOST}:{PORT}/swagger-ui",
-        health_check_url=f"http://{HOST}:{PORT}/api/notifications/hello",
+        # Lien de l'instance dans le dashboard Eureka
+        status_page_url=f"http://{HOST}:{PORT}/info",
+        # URL de sante declaree dans le registre Eureka
+        health_check_url=f"http://{HOST}:{PORT}/health",
         home_page_url=f"http://{HOST}:{PORT}/",
     )
     yield
@@ -55,6 +57,8 @@ app = FastAPI(
 )
 
 app.include_router(notification.router)
+# Supervision : /health et /info (declares dans Eureka)
+app.include_router(monitoring.router)
 
 # TODO (students): if you add other routers, include them here.
 

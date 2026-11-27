@@ -30,4 +30,17 @@ def test_unknown_route_returns_404():
     assert client.get("/api/unknown").status_code == 404
 
 
+def test_health_returns_up():
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "UP"}
+
+
+def test_info_returns_name_and_version():
+    res = client.get("/info")
+    assert res.status_code == 200
+    assert res.json()["app"]["name"] == "notification"
+    assert res.json()["app"]["version"] == "1.0.0"
+
+
 # TODO (students): add tests for the Notification endpoints.

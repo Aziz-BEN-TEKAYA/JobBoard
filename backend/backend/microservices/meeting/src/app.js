@@ -2,6 +2,7 @@ const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const openapiSpec = require('./config/swagger');
 const meetingRoutes = require('./routes/meeting.routes');
+const monitoringRoutes = require('./routes/monitoring.routes');
 
 const app = express();
 
@@ -10,6 +11,9 @@ app.use(express.json());
 // ---- Swagger documentation ----
 app.get('/v3/api-docs', (req, res) => res.json(openapiSpec));
 app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openapiSpec));
+
+// ---- Supervision : /health et /info (declares dans Eureka) ----
+app.use('/', monitoringRoutes);
 
 // ---- API routes ----
 app.use('/api/meetings', meetingRoutes);

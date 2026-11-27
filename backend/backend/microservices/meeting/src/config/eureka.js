@@ -16,8 +16,10 @@ function createEurekaClient(port) {
       instanceId: `${HOST}:${APP_NAME.toLowerCase()}:${port}`,
       hostName: HOST,
       ipAddr: '127.0.0.1',
-      statusPageUrl: `http://${HOST}:${port}/swagger-ui`,
-      healthCheckUrl: `http://${HOST}:${port}/api/meetings/hello`,
+      // Lien de l'instance dans le dashboard Eureka
+      statusPageUrl: `http://${HOST}:${port}/info`,
+      // URL de sante declaree dans le registre Eureka
+      healthCheckUrl: `http://${HOST}:${port}/health`,
       homePageUrl: `http://${HOST}:${port}/`,
       port: { $: Number(port), '@enabled': true },
       vipAddress: APP_NAME.toLowerCase(),
