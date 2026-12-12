@@ -1,0 +1,110 @@
+# Atelier docker-compose : application JobBoard multi-conteneurs
+# Lancement local :   docker compose up --build    (depuis backend/backend)
+# Docker Hub     :    docker compose build  puis  docker compose push
+#                     (mettre votre nom Docker Hub dans le fichier .env : DOCKERHUB_USER=votre_nom)
+#
+# Avant de lancer : arrêter les services locaux qui utilisent les mêmes ports
+# (Eureka 8761, Gateway 8888, Candidat 9091, Job 8082, Keycloak local 9090).
+# MySQL et RabbitMQ locaux peuvent rester démarrés : leurs conteneurs sont exposés sur 3307 / 5673 / 15673.
+
+services:
+
+  # Serveur de découverte
+  eureka:
+    build: ./Eureka
+    image: ${DOCKERHUB_USER:-jobboard}/eureka:1.0
+    container_name: eureka
+    ports:
+      - "8761:8761"
+
+  # Base de données du microservice Job
+  mysqldb:
+    image: mysql:8.0
+    container_name: mysqldb
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=job_db
+    ports:
+      - "3307:3306"       # 3306 est déjà pris par le MySQL local
+    volumes:
+      # Script exécuté au 1er démarrage : création des tables + données de Job
+      - ./microservices/job/database/job_db.sql:/docker-entrypoint-initdb.d/job_db.sql
+
+  # Broker de messages (communication asynchrone Job -> Candidat)
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5673:5672"       # AMQP (5672 déjà pris par le RabbitMQ local)
+      - "15673:15672"     # interface web : http://localhost:15673 (guest / guest)
+
+  # Serveur d'authentification : le realm JobBoardRealm est importé au démarrage
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: keycloak
+    restart: always
+    command: start-dev --http-port=9090 --import-realm
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin
+      - KC_HOSTNAME_STRICT=false   # accepte les requêtes venant de localhost (Postman)
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import   # JobBoardRealm-realm.json (export du realm local)
+
+  job:
+    build: ./microservices/job
+    image: ${DOCKERHUB_USER:-jobboard}/job:1.0
+    container_name: job
+    restart: on-failure          # MySQL met quelques secondes à accepter les connexions
+    ports:
+      - "8082:8082"
+    depends_on:
+      - eureka
+      - mysqldb
+      - rabbitmq
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysqldb:3306/job_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - SPRING_RABBITMQ_HOST=rabbitmq
+
+  candidat:
+    build: ./microservices/candidat
+    image: ${DOCKERHUB_USER:-jobboard}/candidat:1.0
+    container_name: candidat
+    restart: on-failure
+    ports:
+      - "9091:9091"
+    depends_on:
+      - eureka
+      - rabbitmq
+      - keycloak
+      - job
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - JOB_SERVICE_URL=http://job:8082   # OpenFeign -> Job (nom du service Docker)
+      # iss du token = localhost:9090 (token obtenu depuis Postman) ; clés publiques lues via le réseau Docker
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:9090/realms/JobBoardRealm
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:9090/realms/JobBoardRealm/protocol/openid-connect/certs
+
+  gateway:
+    build: ./ApiGateway
+    image: ${DOCKERHUB_USER:-jobboard}/gateway:1.0
+    container_name: gateway
+    restart: on-failure
+    ports:
+      - "8888:8888"
+    depends_on:
+      - eureka
+      - keycloak
+      - candidat
+      - job
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:9090/realms/JobBoardRealm
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:9090/realms/JobBoardRealm/protocol/openid-connect/certs
